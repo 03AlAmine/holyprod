@@ -1,0 +1,31 @@
+{
+  "name": "prodsafe",
+  "version": "0.1.0",
+  "description": "Your coding agent can read production. It never writes to it without asking.",
+  "type": "module",
+  "bin": {
+    "prodsafe": "bin/prodsafe.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skill"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "ai-agent",
+    "agent-skills",
+    "guardrails",
+    "production",
+    "firebase",
+    "hooks"
+  ],
+  "license": "MIT"
+}
