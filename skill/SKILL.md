@@ -23,6 +23,7 @@ Use emulators, a local database or a fixed test dataset. Before connecting to a 
 
 - Never print `.env` files or service account keys. Read variable names only.
 - To run something without real keys, set the variables to an **empty string**; do not delete them. Loaders like dotenv refill a missing variable from `.env`, so deleting it brings the real key back.
+- A secrets file committed by mistake: removing it from history needs the human's yes. ⚠️ Rewriting history (`git filter-branch`, `git filter-repo`) also deletes the file **from disk**: copy it outside the repository first, check it is back afterwards. If it was ever pushed, tell the human to rotate the keys: rewriting does not unpublish them.
 
 ## 4. A push only happens when the checks pass
 
