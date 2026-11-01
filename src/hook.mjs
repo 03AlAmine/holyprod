@@ -6,11 +6,23 @@
  *  `permissionDecision: "ask"` on stdout = the human is asked to approve.
  * ========================================================================== */
 
+import { spawnSync } from 'node:child_process';
 import { analyzeCommand } from './rules.mjs';
 import { loadConfig } from './config.mjs';
 import { runChecks } from './check.mjs';
 
 const SECRET_PATH = /(^|[\\/])(\.env(\.(?!example|sample|template|dist)[\w-]+)?|[\w-]*service[-_]?account[\w-]*\.json)$/i;
+
+/**
+ * Secrets files committed in the repository.
+ * ⚠️ WHY: the most common leak is not a command, it is a .env committed by
+ * mistake on day one. The push is the last moment it can still be undone.
+ */
+export function trackedSecrets(root) {
+  const r = spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' });
+  if (r.status !== 0) return [];
+  return r.stdout.split(/\r?\n/).filter((f) => f && SECRET_PATH.test(f));
+}
 
 /**
  * @returns {{exit: number, stdout?: string, stderr?: string}}
@@ -43,6 +55,10 @@ export function handle(input, { root, run = runChecks } = {}) {
     };
   }
   if (verdict.decision === 'check') {
+    const tracked = trackedSecrets(root);
+    if (tracked.length) {
+      return { exit: 2, stderr: `prodsafe: push blocked, secrets are tracked by git: ${tracked.join(', ')}. Pushing publishes them for good. Ask the human before removing them from history (git rm --cached + .gitignore is not enough once they are in a commit).` };
+    }
     if (!config.checks.length) return { exit: 0 };
     const { ok, results } = run(root, config);
     if (ok) return { exit: 0 };

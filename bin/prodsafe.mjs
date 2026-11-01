@@ -3,7 +3,7 @@ import { loadConfig } from '../src/config.mjs';
 import { detect } from '../src/detect.mjs';
 import { runChecks } from '../src/check.mjs';
 import { init } from '../src/init.mjs';
-import { main as hook } from '../src/hook.mjs';
+import { main as hook, trackedSecrets } from '../src/hook.mjs';
 
 const [cmd = 'help'] = process.argv.slice(2);
 const root = process.cwd();
@@ -32,6 +32,11 @@ switch (cmd) {
     printReport(detect(root));
     break;
   case 'check': {
+    const tracked = trackedSecrets(root);
+    if (tracked.length) {
+      console.log(`prodsafe: secrets are tracked by git: ${tracked.join(', ')}.\nRemove them from history before pushing, then rotate the keys if they were ever pushed.`);
+      process.exit(1);
+    }
     const config = loadConfig(root);
     if (!config.checks.length) { console.log('prodsafe: no checks configured.'); break; }
     const { ok, results } = runChecks(root, config, { log: (m) => console.log(m) });

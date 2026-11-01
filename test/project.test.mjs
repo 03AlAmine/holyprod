@@ -100,6 +100,21 @@ test('hook: checks see production secrets as empty strings', () => {
   assert.equal(out.exit, 0);
 });
 
+test('push blocked while a secrets file is tracked by git (hook and git hook)', () => {
+  const root = fixture();
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  spawnSync('git', ['add', 'backend/.env', 'backend/.env.example'], { cwd: root });
+  const out = handle({ tool_name: 'Bash', tool_input: { command: 'git push' } }, { root });
+  assert.equal(out.exit, 2);
+  assert.match(out.stderr, /backend\/\.env/);
+  assert.doesNotMatch(out.stderr, /\.env\.example/);
+  const r = spawnSync(process.execPath, [BIN, 'check'], { cwd: root, encoding: 'utf8' });
+  assert.equal(r.status, 1);
+
+  spawnSync('git', ['rm', '-q', '--cached', 'backend/.env'], { cwd: root });
+  assert.equal(handle({ tool_name: 'Bash', tool_input: { command: 'git push' } }, { root }).exit, 0);
+});
+
 test('hook: Read of a secrets file is blocked, examples are fine', () => {
   const root = fixture();
   assert.equal(handle({ tool_name: 'Read', tool_input: { file_path: join(root, 'backend', '.env') } }, { root }).exit, 2);
