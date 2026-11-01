@@ -58,7 +58,7 @@ function firebaseProjectFlag(segment) {
 
 /**
  * @param {string} command  the full shell command
- * @param {object} config   loaded prodsafe config (see config.mjs)
+ * @param {object} config   loaded holyprod config (see config.mjs)
  * @returns {{decision: 'allow'|'ask'|'deny'|'check', reason?: string}}
  */
 export function analyzeCommand(command, config) {

@@ -10,11 +10,11 @@ import { handle } from '../src/hook.mjs';
 import { init } from '../src/init.mjs';
 import { loadConfig } from '../src/config.mjs';
 
-const BIN = resolve(import.meta.dirname, '..', 'bin', 'prodsafe.mjs');
+const BIN = resolve(import.meta.dirname, '..', 'bin', 'holyprod.mjs');
 
 /** A small project wired to production the usual ways. */
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'prodsafe-'));
+  const root = mkdtempSync(join(tmpdir(), 'holyprod-'));
   writeFileSync(join(root, '.firebaserc'), JSON.stringify({ projects: { default: 'shop-prod', test: 'demo-shop' } }));
   writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { start: 'ng serve', lint: 'node -e "process.exit(0)"', test: 'node -e "process.exit(0)"' } }));
   mkdirSync(join(root, 'backend'));
@@ -56,9 +56,9 @@ test('init writes config, Claude hook, skill and git hook, and is idempotent', (
   assert.deepEqual(config.prod.firebaseProjects, ['shop-prod']);
   assert.deepEqual(config.prod.ports, [4200]);
   assert.deepEqual(config.checks.map((c) => c.name), ['lint', 'test']);
-  assert.ok(existsSync(join(root, '.claude/skills/prodsafe/SKILL.md')));
-  assert.ok(existsSync(join(root, '.agents/skills/prodsafe/SKILL.md')));
-  assert.match(readFileSync(join(root, '.git/hooks/pre-push'), 'utf8'), /prodsafe/);
+  assert.ok(existsSync(join(root, '.claude/skills/holyprod/SKILL.md')));
+  assert.ok(existsSync(join(root, '.agents/skills/holyprod/SKILL.md')));
+  assert.match(readFileSync(join(root, '.git/hooks/pre-push'), 'utf8'), /holyprod/);
 
   init(root, { log: () => {} });
   const settings = JSON.parse(readFileSync(join(root, '.claude/settings.json'), 'utf8'));
@@ -81,9 +81,9 @@ test('init keeps an existing git hook and existing settings', () => {
 test('hook: push blocked when a check fails, with the errors', () => {
   const root = fixture();
   init(root, { log: () => {} });
-  const config = JSON.parse(readFileSync(join(root, 'prodsafe.config.json'), 'utf8'));
+  const config = JSON.parse(readFileSync(join(root, 'holyprod.config.json'), 'utf8'));
   config.checks.push({ name: 'broken', run: 'node -e "console.error(\'2 tests failed\'); process.exit(1)"' });
-  writeFileSync(join(root, 'prodsafe.config.json'), JSON.stringify(config));
+  writeFileSync(join(root, 'holyprod.config.json'), JSON.stringify(config));
   const out = handle({ tool_name: 'Bash', tool_input: { command: 'git push' } }, { root });
   assert.equal(out.exit, 2);
   assert.match(out.stderr, /broken failed/);
@@ -92,7 +92,7 @@ test('hook: push blocked when a check fails, with the errors', () => {
 
 test('hook: checks see production secrets as empty strings', () => {
   const root = fixture();
-  writeFileSync(join(root, 'prodsafe.config.json'), JSON.stringify({
+  writeFileSync(join(root, 'holyprod.config.json'), JSON.stringify({
     secrets: { envFiles: ['backend/.env'] },
     checks: [{ name: 'keys', run: 'node -e "process.exit(process.env.BREVO_API_KEY === \'\' ? 0 : 1)"' }],
   }));

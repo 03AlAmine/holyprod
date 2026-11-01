@@ -1,10 +1,10 @@
 {
-  "name": "prodsafe",
+  "name": "holyprod",
   "version": "0.1.0",
-  "description": "Your coding agent can read production. It never writes to it without asking.",
+  "description": "Don't break prod. Your coding agent reads production, it never writes to it without asking.",
   "type": "module",
   "bin": {
-    "prodsafe": "bin/prodsafe.mjs"
+    "holyprod": "bin/holyprod.mjs"
   },
   "files": [
     "bin",

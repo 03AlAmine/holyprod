@@ -1,17 +1,17 @@
 ---
-name: prodsafe
+name: holyprod
 description: Rules for working in a project that is connected to a real production system. Use before running a dev server, a test, a migration, a deploy, a seed script, or any command that could create, change or delete data.
 ---
 
 # Production is sacred
 
-This project is guarded by prodsafe. Its hook blocks or asks before some commands. These rules cover what a hook cannot see.
+This project is guarded by holyprod. Its hook blocks or asks before some commands. These rules cover what a hook cannot see.
 
 ## 1. Read production freely, never write to it without asking
 
 Reading real data is how you debug real problems: do it. Creating an account, an order, a test record, running an import, a migration or a delete on production needs an explicit "yes" from the human **for that action**. A yes given earlier for something else does not count.
 
-`prodsafe.config.json` lists what reaches production: Firebase projects, hosts, local ports wired to the real backend. Treat anything in it as production.
+`holyprod.config.json` lists what reaches production: Firebase projects, hosts, local ports wired to the real backend. Treat anything in it as production.
 
 ## 2. Writes go to a sandbox that looks like production
 

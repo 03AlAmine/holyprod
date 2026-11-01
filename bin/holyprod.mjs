@@ -25,7 +25,7 @@ switch (cmd) {
     printReport(report);
     console.log('');
     for (const d of done) console.log(`✓ ${d}`);
-    console.log('\nNext: open prodsafe.config.json, check the lists, add your checks.');
+    console.log('\nNext: open holyprod.config.json, check the lists, add your checks.');
     break;
   }
   case 'detect':
@@ -34,11 +34,11 @@ switch (cmd) {
   case 'check': {
     const tracked = trackedSecrets(root);
     if (tracked.length) {
-      console.log(`prodsafe: secrets are tracked by git: ${tracked.join(', ')}.\nRemove them from history before pushing, then rotate the keys if they were ever pushed.`);
+      console.log(`holyprod: secrets are tracked by git: ${tracked.join(', ')}.\nRemove them from history before pushing, then rotate the keys if they were ever pushed.`);
       process.exit(1);
     }
     const config = loadConfig(root);
-    if (!config.checks.length) { console.log('prodsafe: no checks configured.'); break; }
+    if (!config.checks.length) { console.log('holyprod: no checks configured.'); break; }
     const { ok, results } = runChecks(root, config, { log: (m) => console.log(m) });
     for (const r of results.filter((x) => !x.ok)) console.log(`\n── ${r.name} ──\n${r.output}`);
     process.exit(ok ? 0 : 1);
@@ -47,10 +47,10 @@ switch (cmd) {
     await hook();
     break;
   default:
-    console.log(`prodsafe — your agent reads production, it never writes to it without asking.
+    console.log(`holyprod — don't break prod. Your agent reads production, it never writes to it without asking.
 
-  prodsafe init     detect production, write the config, install hooks + skill
-  prodsafe detect   show what in this project can reach production
-  prodsafe check    run the checks with production secrets blanked
-  prodsafe hook     (called by Claude Code) judge a command before it runs`);
+  holyprod init     detect production, write the config, install hooks + skill
+  holyprod detect   show what in this project can reach production
+  holyprod check    run the checks with production secrets blanked
+  holyprod hook     (called by Claude Code) judge a command before it runs`);
 }

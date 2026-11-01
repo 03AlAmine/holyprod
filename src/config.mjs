@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const CONFIG_FILE = 'prodsafe.config.json';
+export const CONFIG_FILE = 'holyprod.config.json';
 
 export const DEFAULT_CONFIG = {
   prod: {

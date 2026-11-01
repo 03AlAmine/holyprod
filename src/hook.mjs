@@ -34,7 +34,7 @@ export function handle(input, { root, run = runChecks } = {}) {
   if (tool === 'Read') {
     const path = String(input.tool_input?.file_path ?? '');
     if (SECRET_PATH.test(path)) {
-      return { exit: 2, stderr: `prodsafe: reading ${path} would put real secrets in the conversation. Read only the variable names: cut -d= -f1 ${path}` };
+      return { exit: 2, stderr: `holyprod: reading ${path} would put real secrets in the conversation. Read only the variable names: cut -d= -f1 ${path}` };
     }
     return { exit: 0 };
   }
@@ -43,14 +43,14 @@ export function handle(input, { root, run = runChecks } = {}) {
     const { path = '', glob = '', output_mode: mode = 'files_with_matches' } = input.tool_input ?? {};
     const target = SECRET_PATH.test(String(path)) || /(^|[\\/{,])\.env(?![.\w]*(example|sample|template|dist))|service[-_]?account/i.test(String(glob));
     if (target && mode === 'content') {
-      return { exit: 2, stderr: 'prodsafe: searching the content of a secrets file prints its values. Read only the variable names: cut -d= -f1 .env' };
+      return { exit: 2, stderr: 'holyprod: searching the content of a secrets file prints its values. Read only the variable names: cut -d= -f1 .env' };
     }
     return { exit: 0 };
   }
   if (tool !== 'Bash') return { exit: 0 };
 
   const verdict = analyzeCommand(String(input.tool_input?.command ?? ''), config);
-  if (verdict.decision === 'deny') return { exit: 2, stderr: `prodsafe: blocked. ${verdict.reason}` };
+  if (verdict.decision === 'deny') return { exit: 2, stderr: `holyprod: blocked. ${verdict.reason}` };
   if (verdict.decision === 'ask') {
     return {
       exit: 0,
@@ -58,7 +58,7 @@ export function handle(input, { root, run = runChecks } = {}) {
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
           permissionDecision: 'ask',
-          permissionDecisionReason: `prodsafe: ${verdict.reason}`,
+          permissionDecisionReason: `holyprod: ${verdict.reason}`,
         },
       }),
     };
@@ -66,7 +66,7 @@ export function handle(input, { root, run = runChecks } = {}) {
   if (verdict.decision === 'check') {
     const tracked = trackedSecrets(root);
     if (tracked.length) {
-      return { exit: 2, stderr: `prodsafe: push blocked, secrets are tracked by git: ${tracked.join(', ')}. Pushing publishes them for good. Ask the human before removing them from history (git rm --cached + .gitignore is not enough once they are in a commit).` };
+      return { exit: 2, stderr: `holyprod: push blocked, secrets are tracked by git: ${tracked.join(', ')}. Pushing publishes them for good. Ask the human before removing them from history (git rm --cached + .gitignore is not enough once they are in a commit).` };
     }
     if (!config.checks.length) return { exit: 0 };
     const { ok, results } = run(root, config);
@@ -74,7 +74,7 @@ export function handle(input, { root, run = runChecks } = {}) {
     const failed = results.filter((r) => !r.ok);
     return {
       exit: 2,
-      stderr: `prodsafe: push blocked, ${failed.map((r) => r.name).join(', ')} failed. Fix the cause and push again (never --no-verify).\n\n${failed.map((r) => `── ${r.name} ──\n${r.output}`).join('\n\n')}`,
+      stderr: `holyprod: push blocked, ${failed.map((r) => r.name).join(', ')} failed. Fix the cause and push again (never --no-verify).\n\n${failed.map((r) => `── ${r.name} ──\n${r.output}`).join('\n\n')}`,
     };
   }
   return { exit: 0 };

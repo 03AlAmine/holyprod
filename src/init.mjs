@@ -1,5 +1,5 @@
 /* ============================================================================
- *  init.mjs — Install prodsafe in a project. Never overwrites anything the
+ *  init.mjs — Install holyprod in a project. Never overwrites anything the
  *  user wrote: existing config is kept, existing hooks are left alone and
  *  reported.
  * ========================================================================== */
@@ -12,7 +12,7 @@ import { CONFIG_FILE } from './config.mjs';
 import { configFromReport, detect } from './detect.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const BIN = resolve(HERE, '..', 'bin', 'prodsafe.mjs');
+const BIN = resolve(HERE, '..', 'bin', 'holyprod.mjs');
 const SKILL = resolve(HERE, '..', 'skill', 'SKILL.md');
 
 /** How the hook should call us: through node_modules if installed there. */
@@ -47,12 +47,12 @@ export function init(root, { log = console.log } = {}) {
   const settings = readJson(settingsPath, {});
   settings.hooks ??= {};
   settings.hooks.PreToolUse ??= [];
-  if (JSON.stringify(settings.hooks.PreToolUse).includes('prodsafe')) {
+  if (JSON.stringify(settings.hooks.PreToolUse).includes('holyprod')) {
     done.push('Claude Code hook already installed');
   } else {
     settings.hooks.PreToolUse.push({
       matcher: 'Bash|Read|Grep',
-      hooks: [{ type: 'command', command: `${cmd.claude} hook`, timeout: 900, statusMessage: 'prodsafe: checking…' }],
+      hooks: [{ type: 'command', command: `${cmd.claude} hook`, timeout: 900, statusMessage: 'holyprod: checking…' }],
     });
     mkdirSync(dirname(settingsPath), { recursive: true });
     writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
@@ -60,22 +60,22 @@ export function init(root, { log = console.log } = {}) {
   }
 
   // 3. Skill, for Claude Code and for the shared .agents convention (Codex, Gemini CLI…)
-  for (const dir of ['.claude/skills/prodsafe', '.agents/skills/prodsafe']) {
+  for (const dir of ['.claude/skills/holyprod', '.agents/skills/holyprod']) {
     mkdirSync(join(root, dir), { recursive: true });
     copyFileSync(SKILL, join(root, dir, 'SKILL.md'));
   }
-  done.push('installed the prodsafe skill (.claude/skills, .agents/skills)');
+  done.push('installed the holyprod skill (.claude/skills, .agents/skills)');
 
   // 4. git pre-push hook: catches pushes from humans and from any agent
   const git = spawnSync('git', ['rev-parse', '--git-path', 'hooks'], { cwd: root, encoding: 'utf8' });
   if (git.status === 0) {
     const hooksDir = resolve(root, git.stdout.trim());
     const prePush = join(hooksDir, 'pre-push');
-    if (existsSync(prePush) && !readFileSync(prePush, 'utf8').includes('prodsafe')) {
+    if (existsSync(prePush) && !readFileSync(prePush, 'utf8').includes('holyprod')) {
       done.push(`left your existing git hook alone: add \`${cmd.git} check\` to ${relative(root, prePush)}`);
     } else {
       mkdirSync(hooksDir, { recursive: true });
-      writeFileSync(prePush, `#!/bin/sh\n# prodsafe: run the project's checks before any push.\nexec ${cmd.git} check\n`);
+      writeFileSync(prePush, `#!/bin/sh\n# holyprod: run the project's checks before any push.\nexec ${cmd.git} check\n`);
       try { chmodSync(prePush, 0o755); } catch { /* Windows */ }
       done.push(`installed the git pre-push hook (${relative(root, prePush).replace(/\\/g, '/')})`);
     }
