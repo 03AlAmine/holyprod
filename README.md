@@ -31,7 +31,7 @@ What can reach production in this project:
 | `firebase deploy`, `firestore:delete`, hit a production host, a dev port wired to production, `DROP TABLE` | **asks you** first |
 | `git push` | runs your checks first; on failure, blocks and sends the errors back to the agent |
 | `--no-verify`, `git push --force` | **blocks**: only a human may do that |
-| `cat .env`, read a service account key | **blocks**: secrets never enter the conversation |
+| Read a `.env` or a service account key, whatever the tool (`cat`, `grep`, `sed`, an interpreter, `< .env`, the Read and Grep tools) | **blocks**: secrets never enter the conversation. Reading variable names (`cut -d= -f1 .env`) and moving or backing up the file stay allowed |
 
 Checks run with every production secret set to an **empty string**. Not removed: dotenv refills a missing variable from `.env`, so a "keyless" test would send real e-mails.
 

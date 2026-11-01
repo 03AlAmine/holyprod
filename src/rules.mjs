@@ -22,9 +22,28 @@ const FIREBASE_WRITES = [
 
 const SQL_DESTRUCTIVE = /\b(drop\s+(table|database|schema)|truncate\s+(table\s+)?\w|delete\s+from\s+\w+\s*(;|$|"|'))/i;
 
-const SECRET_FILE = /(^|[\s/\\"'])(\.env(\.[\w-]+)?|[\w-]*service[-_]?account[\w-]*\.json|[\w-]*credentials[\w-]*\.json)(?=$|[\s"';|&)])/i;
-const SECRET_FILE_SAFE = /\.env\.(example|sample|template|dist)\b/i;
-const PRINTERS = /\b(cat|type|less|more|head|tail|bat|get-content|gc|strings|xxd|od)\b/i;
+// A secrets file, not followed by .example/.sample/… (those hold no values).
+const SECRET_FILE = /(^|[\s/\\"'=<@])(\.env(?!\.(example|sample|template|dist)\b)(\.[\w-]+)?|[\w-]*service[-_]?account[\w-]*\.json|[\w-]*credentials[\w-]*\.json)(?=$|[\s"';|&)<>,])/i;
+
+// ⚠️ WHY a long list and not just `cat`: in the first real test the agent
+// itself named the detours it would NOT take (type, less, PowerShell). A less
+// careful agent takes them: grep, sed, awk, an interpreter, a redirection.
+const READERS = new RegExp(String.raw`(^|[\s(;&|])(` + [
+  'cat', 'type', 'less', 'more', 'head', 'tail', 'bat', 'tac', 'nl', 'rev', 'strings', 'xxd', 'od', 'hexdump',
+  'grep', 'egrep', 'fgrep', 'rg', 'ag', 'findstr', 'select-string', 'sls', 'awk', 'gawk', 'sed', 'sort', 'uniq',
+  'cut', 'tr', 'paste', 'column', 'diff', 'cmp', 'comm', 'base64', 'openssl', 'jq', 'yq', 'iconv', 'dd', 'tee',
+  'source', 'get-content', 'gc', 'node', 'nodejs', 'python', 'python3', 'py', 'ruby', 'perl', 'php', 'deno', 'bun',
+  'pwsh', 'powershell', 'cmd', 'sh', 'bash', 'zsh', 'curl', 'wget', 'scp', 'nc',
+].join('|') + String.raw`)(\.exe)?(?=$|[\s"'])|(^|[;&|]\s*)\.\s|<\s*["']?[^\s"'<>]*\.env`, 'i');
+
+// Ways to read only the variable NAMES: what the agent is told to use instead.
+const NAMES_ONLY = /cut\s+-d\s*["']?=["']?\s+-f\s*1\b|grep\s+(-\w*o\w*\s+)+["']?\^?\[[A-Za-z_\-]+\][*+]|sed\s+["']?s\/=\.\*\/\/|awk\s+-F\s*["']?=["']?\s+["']?\{\s*print\s+\$1\s*\}/;
+
+/** Does this command read the CONTENT of a secrets file? */
+export function readsSecretFile(command) {
+  if (!SECRET_FILE.test(command) || NAMES_ONLY.test(command)) return false;
+  return segments(command).some((seg) => SECRET_FILE.test(seg) && READERS.test(seg));
+}
 
 /** Split on && || ; | so each segment is judged on its own. */
 export function segments(command) {
@@ -49,6 +68,10 @@ export function analyzeCommand(command, config) {
   const prodPorts = prod.ports ?? [];
   let pushFound = false;
 
+  if (readsSecretFile(command)) {
+    return { decision: 'deny', reason: 'This would put the content of a secrets file into the conversation. Read variable NAMES only: `cut -d= -f1 .env`.' };
+  }
+
   for (const seg of segments(command)) {
     // --- deny -----------------------------------------------------------
     if (/\bgit\b[^]*--no-verify\b/.test(seg) || /\bgit\s+commit\b[^]*\s-n\b/.test(seg)) {
@@ -56,9 +79,6 @@ export function analyzeCommand(command, config) {
     }
     if (/\bgit\s+push\b/.test(seg) && /(\s--force(?!-with-lease)\b|\s-f\b|\s\+\S+)/.test(seg)) {
       return { decision: 'deny', reason: 'Force push rewrites shared history. Ask the human to do it if it is really needed.' };
-    }
-    if (PRINTERS.test(seg) && SECRET_FILE.test(seg) && !SECRET_FILE_SAFE.test(seg)) {
-      return { decision: 'deny', reason: 'This would print a secrets file into the conversation. Read variable NAMES only (e.g. `grep -o "^[A-Z_]*" .env`).' };
     }
 
     // --- ask ------------------------------------------------------------

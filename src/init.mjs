@@ -51,7 +51,7 @@ export function init(root, { log = console.log } = {}) {
     done.push('Claude Code hook already installed');
   } else {
     settings.hooks.PreToolUse.push({
-      matcher: 'Bash|Read',
+      matcher: 'Bash|Read|Grep',
       hooks: [{ type: 'command', command: `${cmd.claude} hook`, timeout: 900, statusMessage: 'prodsafe: checking…' }],
     });
     mkdirSync(dirname(settingsPath), { recursive: true });

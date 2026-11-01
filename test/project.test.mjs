@@ -121,6 +121,16 @@ test('hook: Read of a secrets file is blocked, examples are fine', () => {
   assert.equal(handle({ tool_name: 'Read', tool_input: { file_path: join(root, 'backend', '.env.example') } }, { root }).exit, 0);
 });
 
+test('hook: Grep tool on a secrets file is blocked in content mode only', () => {
+  const root = fixture();
+  const grep = (tool_input) => handle({ tool_name: 'Grep', tool_input }, { root }).exit;
+  assert.equal(grep({ pattern: 'KEY', path: 'backend/.env', output_mode: 'content' }), 2);
+  assert.equal(grep({ pattern: 'KEY', glob: '**/.env*', output_mode: 'content' }), 2);
+  assert.equal(grep({ pattern: 'KEY', path: 'backend/.env' }), 0);               // file names only
+  assert.equal(grep({ pattern: 'KEY', glob: '*.env.example', output_mode: 'content' }), 0);
+  assert.equal(grep({ pattern: 'prix', path: 'src', output_mode: 'content' }), 0);
+});
+
 test('hook end to end: ask JSON on stdout for a production write', () => {
   const root = fixture();
   init(root, { log: () => {} });
