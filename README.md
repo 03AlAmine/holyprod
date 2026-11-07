@@ -1,5 +1,7 @@
 # holyprod
 
+**English** · [Français](README.fr.md)
+
 **Don't break prod.** Your coding agent reads production. It never writes to it without asking.
 
 Coding agents are great until one creates a test account in your real database, prints your `.env` into the transcript, or pushes code that fails its tests. holyprod finds what in your project can reach production, and puts a guard in front of your agent.
@@ -32,6 +34,7 @@ What can reach production in this project:
 | `git push` | runs your checks first; on failure, blocks and sends the errors back to the agent |
 | `--no-verify`, `git push --force` | **blocks**: only a human may do that |
 | Read a `.env` or a service account key, whatever the tool (`cat`, `grep`, `sed`, an interpreter, `< .env`, the Read and Grep tools) | **blocks**: secrets never enter the conversation. Reading variable names (`cut -d= -f1 .env`) and moving or backing up the file stay allowed |
+| Push while a secrets file is tracked by git | **blocks**: the push would publish it for good |
 
 Checks run with every production secret set to an **empty string**. Not removed: dotenv refills a missing variable from `.env`, so a "keyless" test would send real e-mails.
 
@@ -59,6 +62,10 @@ Firebase projects whose id starts with `demo-` are emulator-only and never treat
 
 - **Claude Code**: hook + skill, installed by `init`.
 - **Codex, Gemini CLI, Cursor, Copilot**: the skill is installed in `.agents/skills/`; the git pre-push hook guards every push whatever the agent.
+
+## Limits
+
+holyprod filters commands: it is a safety net, not a sandbox. An agent set on getting around it can still find a detour, for example writing a script to a file and running it. The skill, and an agent that follows it, cover the rest. If your data is critical, also give the agent read-only production credentials.
 
 ## Born from a real project
 
