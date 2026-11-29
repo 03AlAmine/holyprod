@@ -14,6 +14,8 @@ export const DEFAULT_CONFIG = {
     blank: [],
     // Also blank every variable declared in these files.
     envFiles: [],
+    // Key files found by content (service accounts), whatever their name.
+    keyFiles: [],
   },
   checks: [],
 };

@@ -15,7 +15,7 @@ const SECRET_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|PWD|SID|CREDENTIALS|PRIVA
 const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[?::1\]?|host\.docker\.internal)$/i;
 
 /** Walk the tree (bounded depth) and yield file paths. */
-function* walk(dir, depth = 0, maxDepth = 3) {
+export function* walk(dir, depth = 0, maxDepth = 3) {
   let entries;
   try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
   for (const e of entries) {
@@ -127,7 +127,7 @@ export function configFromReport(report, packageJson) {
   }
   return {
     prod: { firebaseProjects: report.firebaseProjects, hosts: report.hosts, ports },
-    secrets: { blank: report.secretNames, envFiles: report.envFiles },
+    secrets: { blank: report.secretNames, envFiles: report.envFiles, keyFiles: report.serviceAccounts },
     checks,
   };
 }

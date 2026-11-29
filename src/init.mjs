@@ -10,6 +10,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG_FILE } from './config.mjs';
 import { configFromReport, detect } from './detect.mjs';
+import { HOOK_MATCHER } from './hook.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BIN = resolve(HERE, '..', 'bin', 'holyprod.mjs');
@@ -47,11 +48,32 @@ export function init(root, { log = console.log } = {}) {
   const settings = readJson(settingsPath, {});
   settings.hooks ??= {};
   settings.hooks.PreToolUse ??= [];
-  if (JSON.stringify(settings.hooks.PreToolUse).includes('holyprod')) {
-    done.push('Claude Code hook already installed');
+  const ours = settings.hooks.PreToolUse.filter((e) => JSON.stringify(e).includes('holyprod'));
+  if (ours.length) {
+    // ⚠️ WHY: hooks installed before 0.2 watched "Bash|Read|Grep" only, so
+    // PowerShell and Monitor commands went through unseen. Add what is
+    // missing, keep whatever the user put in the matcher.
+    const added = new Set();
+    for (const entry of ours) {
+      const m = entry.matcher ?? '';
+      if (m === '' || m === '*') continue;
+      let re = null;
+      try { re = new RegExp(`^(?:${m})$`); } catch { /* not a regex: rebuild it */ }
+      const missing = HOOK_MATCHER.split('|').filter((t) => !re?.test(t));
+      if (missing.length) {
+        entry.matcher = [m, ...missing].filter(Boolean).join('|');
+        missing.forEach((t) => added.add(t));
+      }
+    }
+    if (added.size) {
+      writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+      done.push(`updated the Claude Code hook: it now also watches ${[...added].join(' and ')}`);
+    } else {
+      done.push('Claude Code hook already installed');
+    }
   } else {
     settings.hooks.PreToolUse.push({
-      matcher: 'Bash|Read|Grep',
+      matcher: HOOK_MATCHER,
       hooks: [{ type: 'command', command: `${cmd.claude} hook`, timeout: 900, statusMessage: 'holyprod: checking…' }],
     });
     mkdirSync(dirname(settingsPath), { recursive: true });
