@@ -28,5 +28,11 @@
     "firebase",
     "hooks"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/03AlAmine/holyprod.git"
+  },
+  "homepage": "https://github.com/03AlAmine/holyprod#readme",
+  "bugs": "https://github.com/03AlAmine/holyprod/issues"
 }
