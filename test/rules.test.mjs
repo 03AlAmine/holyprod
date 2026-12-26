@@ -91,7 +91,7 @@ test('Firebase writes ask unless they target a demo- project', () => {
   assert.equal(decide('npx firebase firestore:delete users --recursive --project shop-prod'), 'ask');
   assert.equal(decide('firebase database:update /communes data.json'), 'ask');
   assert.equal(decide('firebase deploy --project demo-shop'), 'allow');
-  assert.equal(decide('firebase firestore:indexes --project shop-prod'), 'ask'); // targets prod explicitly
+  assert.equal(decide('firebase firestore:indexes --project shop-prod'), 'allow'); // a read: production may be read
 });
 
 test('production hosts and ports ask', () => {

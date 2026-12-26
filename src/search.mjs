@@ -12,7 +12,7 @@
  * ========================================================================== */
 
 import { baseName, expandBraces, globToRegExp, inside, relPath } from './secrets.mjs';
-import { READERS, commandName, words } from './shell.mjs';
+import { READERS } from './shell.mjs';
 
 /** A search: where, what it reads, and its filters. */
 const search = (over = {}) => ({
@@ -30,7 +30,7 @@ function longOption(token, next, takesValue) {
 const GREP_VALUE = new Set(['include', 'exclude', 'exclude-dir', 'exclude-from', 'regexp', 'file', 'directories',
   'devices', 'max-count', 'context', 'after-context', 'before-context', 'label', 'binary-files', 'group-separator']);
 
-function parseGrep(w) {
+export function parseGrep(w) {
   const s = search();
   let pattern = false;
   const pos = [];
@@ -77,7 +77,7 @@ const addGlob = (s, g = '') => {
   for (const x of expandBraces(g)) (x.startsWith('!') ? s.excludes : s.includes).push(x.replace(/^!/, ''));
 };
 
-function parseRg(w) {
+export function parseRg(w) {
   const s = search({ recursive: true, hidden: false, ignored: false });
   let pattern = false;
   let u = 0;
@@ -123,7 +123,7 @@ function parseRg(w) {
   return s;
 }
 
-function parseAg(w) {
+export function parseAg(w) {
   const s = search({ recursive: true, hidden: false, ignored: false });
   const pos = [];
   for (let i = 1; i < w.length; i++) {
@@ -144,7 +144,7 @@ function parseAg(w) {
   return s;
 }
 
-function parseFindstr(w) {
+export function parseFindstr(w) {
   const s = search();
   let explicit = false;
   const pos = [];
@@ -164,6 +164,7 @@ function parseFindstr(w) {
     if (k !== -1) s.paths.push(p.slice(0, k) || '/');
     s.includes.push(p.slice(k + 1));
   }
+  s.files = explicit ? pos : pos.slice(1);
   return s;
 }
 
@@ -212,7 +213,7 @@ function parseFind(w, rest) {
       (negate ? s.excludes : s.includes).push(`**/${String(w[++i] ?? '').replace(/^\.\//, '')}`);
     } else if (['-exec', '-execdir', '-ok', '-okdir'].includes(o)) {
       let end = i + 1;
-      while (end < w.length && ![';', '\\;', '+'].includes(w[end])) end++;
+      while (end < w.length && ![';', '+'].includes(w[end])) end++;
       const cmd = w.slice(i + 1, end).join(' ');
       if (READERS.test(cmd) && !NAMES_ONLY_SEARCH.test(` ${cmd}`)) s.prints = true;
       i = end;
@@ -255,19 +256,19 @@ export function exposedFile(s, c, cwd) {
   return null;
 }
 
-/** Does a pipeline search recursively through a folder that holds a secrets file? */
+/** Does a pipeline (stages from shell.mjs) search recursively through a folder that holds a secrets file? */
 export function exposedBySearch(stages, c, cwd) {
   for (let i = 0; i < stages.length; i++) {
-    const w = words(stages[i]);
-    const name = commandName(w[0]);
+    const { words: w, name } = stages[i];
+    const rest = stages.slice(i + 1).map((stage) => stage.text);
     let s = null;
     if (['grep', 'egrep', 'fgrep'].includes(name)) s = parseGrep(w);
     else if (name === 'rg') s = parseRg(w);
     else if (name === 'ag') s = parseAg(w);
     else if (name === 'findstr') s = parseFindstr(w);
-    else if (name === 'find') s = parseFind(w, stages.slice(i + 1));
-    else if (['get-childitem', 'gci'].includes(name) || (c.shell === 'powershell' && ['ls', 'dir'].includes(name))) {
-      s = parseChildItem(w, stages.slice(i + 1));
+    else if (name === 'find') s = parseFind(w, rest);
+    else if (['get-childitem', 'gci'].includes(name) || (stages[i].shell === 'powershell' && ['ls', 'dir'].includes(name))) {
+      s = parseChildItem(w, rest);
     }
     if (!s || !s.recursive || !s.prints) continue;
     const file = exposedFile(s, c, cwd);

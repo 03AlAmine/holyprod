@@ -20,19 +20,23 @@ What can reach production in this project:
   ⚠ src/environments/environment.ts: the default dev server talks to the real backend
 
 ✓ wrote holyprod.config.json (review it)
+✓ kept a copy of holyprod on this machine (~/.holyprod/app)
 ✓ added the Claude Code hook to .claude/settings.json
 ✓ installed the holyprod skill (.claude/skills, .agents/skills)
 ✓ installed the git pre-push hook (.git/hooks/pre-push)
 ```
 
+Commit `.claude/` and `holyprod.config.json`. A colleague who has not run `npx holyprod init` yet is told so, and asked before every command, instead of being silently unprotected. If the project already depends on holyprod (`npm i -D holyprod`), that version is used. An existing `.claude/settings.json` is completed, never replaced; one that is not valid JSON is left alone, and `init` tells you.
+
 ## What it does
 
 | The agent wants to… | holyprod |
 | --- | --- |
-| Read code, run tests, query production read-only | lets it |
-| `firebase deploy`, `firestore:delete`, hit a production host, a dev port wired to production, `DROP TABLE` | **asks you** first |
+| Read code, run tests, read production with the Firebase CLI (`firestore:databases:get`, `functions:log`…) | lets it |
+| `firebase deploy`, `firestore:delete`, reach a production host (even to read: a URL does not say what it changes), a dev port wired to production, `DROP TABLE`, delete a remote branch | **asks you** first |
+| `npm run deploy`, when the script does one of the above | **asks you** too: package scripts are judged for what they run |
 | `git push` | runs your checks first; on failure, blocks and sends the errors back to the agent |
-| `--no-verify`, `git push --force` | **blocks**: only a human may do that |
+| `--no-verify`, `HUSKY=0`, `core.hooksPath=…`, `git push --force`, also inside `bash -c`, `$(…)`, `if`, `sudo` or a package script | **blocks**: only a human may do that. `--force-with-lease` stays allowed, it does not erase work it has not seen |
 | Print a `.env` or a service account key: `cat`, `grep`, `sed`, an interpreter, `< .env`, `Get-Content`, `[IO.File]::ReadAllText`, a glob like `.e*`, `git show HEAD:.env`, a recursive `grep -r` / `rg --hidden` / `Get-ChildItem -Recurse` over a folder that holds one, the Read and Grep tools | **blocks**: reading variable names (`cut -d= -f1 .env`), loading the file (`node --env-file=.env`) and backing it up under a recognisable name (`backend.env.bak`) stay allowed |
 | Copy a secrets file under a name holyprod would not recognise (`cp .env /tmp/x`) | **blocks**: reading the copy would leak it |
 | Run an npm script, or push, when a package script, a file it runs, a workflow or a git hook downloads something into a shell (`curl … \| sh`, `iex (iwr …)`), runs an encoded command, talks to a tunnel host, or when a `.exe` is tracked by git | **blocks, runs nothing**, and shows you the line. Only you can approve it, on your machine: `npx holyprod trust` |
@@ -68,6 +72,10 @@ The skill teaches the agent what a hook cannot see: stop when the test server fa
 
 Firebase projects whose id starts with `demo-` are emulator-only and never treated as production.
 
+A file named like a secret that holds none (`deploy/backend.env.yaml`) goes in `"secrets": { "safe": ["deploy/backend.env.yaml"] }`.
+
+If this file cannot be read (a comma too many), holyprod keeps blocking with what it detects by itself, and asks before every other command until it is fixed.
+
 ## Agents
 
 - **Claude Code**: hook + skill, installed by `init`.
@@ -77,6 +85,8 @@ Firebase projects whose id starts with `demo-` are emulator-only and never treat
 
 holyprod filters commands: it is a safety net, not a sandbox. What it does not see:
 
+- a deploy tool other than Firebase (`vercel --prod`, `terraform apply`, `kubectl`…), unless the command names a production host from your config;
+- anything on a machine without Node 18 or later: the hook cannot start, Claude Code shows an error and runs the command;
 - a script the agent writes to a file and then runs, an archive it unpacks, any command holyprod does not know;
 - the file-editing tools (Write, Edit): an agent determined to approve a script could write the trust file itself;
 - a payload that matches none of its patterns (obfuscated JavaScript, a malicious dependency's own install script);
@@ -86,7 +96,9 @@ The skill, and an agent that follows it, cover part of the rest. If your data is
 
 ## Born from a real project
 
-holyprod is extracted from the rules that let one developer build a 54-module ERP with Claude Code without breaking production.
+One developer builds a 54-module ERP with Claude Code. One day the test server failed to start, the agent carried on against the server that was already running, and a demo account was created in the real database. The rules written that day became holyprod.
+
+A guard that cries wolf gets uninstalled, so the rules are measured: replayed over 17,729 commands agents really typed in that developer's projects, holyprod stays silent on 99.2 % of them, checks the pushes (0.5 %), and asks or blocks on 53.
 
 ## License
 

@@ -27,20 +27,24 @@ function printFindings(findings) {
 
 switch (cmd) {
   case 'init': {
-    const { report, done } = init(root);
+    const { report, done, problems } = init(root);
     printReport(report);
     console.log('');
     for (const d of done) console.log(`✓ ${d}`);
-    console.log('\nNext: open holyprod.config.json, check the lists, add your checks.');
+    for (const p of problems) console.log(`✗ ${p}`);
+    console.log('\nNext: open holyprod.config.json, check the lists, add your checks, and commit .claude/ with it.');
+    if (problems.length) process.exitCode = 1;
     break;
   }
   case 'detect':
     printReport(detect(root));
     break;
   case 'check': {
-    const tracked = trackedSecrets(root);
+    let config;
+    try { config = loadConfig(root); } catch (e) { console.log(`holyprod: ${e.message}. The checks were NOT run.`); process.exit(1); }
+    const tracked = trackedSecrets(root, config.secrets.safe);
     if (tracked.length) {
-      console.log(`holyprod: secrets are tracked by git: ${tracked.join(', ')}.\nRemove them from history before pushing, then rotate the keys if they were ever pushed.`);
+      console.log(`holyprod: secrets are tracked by git: ${tracked.join(', ')}.\nRemove them from history before pushing, then rotate the keys if they were ever pushed.\nIf one holds no secret, declare it in holyprod.config.json: "secrets": { "safe": ["path/to/file"] }`);
       process.exit(1);
     }
     // Read what the checks would run BEFORE running them: `npm run lint` runs `prelint` too.
@@ -50,7 +54,6 @@ switch (cmd) {
       console.log('\nThe checks were NOT run. If you wrote these and they are safe: npx holyprod trust');
       process.exit(1);
     }
-    const config = loadConfig(root);
     if (!config.checks.length) { console.log('holyprod: no checks configured.'); break; }
     const { ok, results } = runChecks(root, config, { log: (m) => console.log(m) });
     for (const r of results.filter((x) => !x.ok)) console.log(`\n── ${r.name} ──\n${r.output}`);

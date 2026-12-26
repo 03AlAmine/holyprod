@@ -6,8 +6,11 @@
 // .env, .env.local, prod.env, backend.env.bak, .envrc: judged on the file name.
 const ENV_FILE = /^(?:[\w-]+)?\.env(?:\.[\w-]+)*$|^\.envrc$/i;
 // Templates hold no values, and code that merely has "env" in its name is code.
-const TEMPLATE = /\.(?:example|sample|template|dist)(?:\.|$)/i;
+const TEMPLATE = /\.(?:example|exemple|sample|template|dist)(?:\.|$)/i;
 const CODE = /\.(?:tsx?|jsx?|mjs|cjs|py|rb|go|rs|java|kt|php|cs|swift|dart)$/i;
+// ⚠️ WHY: `process.env.PORT` and `import.meta.env` have the shape of a file name
+// ("prod.env"). They are code, and most of the false alarms on real commands.
+const CODE_OBJECT = /^(?:process|meta|deno|bun)\.env(?:\.|$)/i;
 const KEY_FILE = /^[\w.-]*(?:service[-_]?account|credentials)[\w.-]*\.json$/i;
 
 /** Names a glob aimed at dotfiles can hit even when no such file is listed. */
@@ -18,7 +21,7 @@ export const baseName = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '')
 /** A secrets file, judging by its name (.env.example is not one). */
 export function isSecretPath(p) {
   const name = baseName(p);
-  if (ENV_FILE.test(name)) return !TEMPLATE.test(name) && !CODE.test(name);
+  if (ENV_FILE.test(name)) return !TEMPLATE.test(name) && !CODE.test(name) && !CODE_OBJECT.test(name);
   return KEY_FILE.test(name);
 }
 
@@ -32,7 +35,13 @@ export function secretMentions(text) {
   return [...String(text).matchAll(MENTION)].map((m) => m[1]).filter(isSecretPath);
 }
 
-export const hasGlob = (s) => /[*?[{]/.test(s);
+/**
+ * ⚠️ WHY the limits: a line of code passed to `node -e` or `sed` is full of
+ * `*` and `[`. Read as a glob it made an invalid RegExp (111 crashes in 17,592
+ * real commands) or one that never finished (2 of them). A path is one line,
+ * is short, and has few stars.
+ */
+export const hasGlob = (s) => s.length <= 300 && /[*?[{]/.test(s) && !/[\n"'`<>;=]/.test(s) && (s.match(/\*/g)?.length ?? 0) <= 8;
 
 /** a{b,c}d → abd, acd. Nested groups too, capped. */
 export function expandBraces(s, limit = 64) {
@@ -55,10 +64,13 @@ export function expandBraces(s, limit = 64) {
  * `path`: the glob spans directories, `**` crosses them.
  */
 export function globToRegExp(glob, { dot = false, path = false } = {}) {
+  const literal = (s) => s.replace(/[.*+?^${}()|\\[\]]/g, '\\$&');
+  if (glob.length > 300) return new RegExp(`^${literal(glob)}$`, 'i');
   let re = '';
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i];
     if (c === '*') {
+      if (!path) while (glob[i + 1] === '*') i++; // `***` is `*`: one star, one wildcard
       if (path && glob[i + 1] === '*') {
         if (glob[i + 2] === '/') { re += '(?:.*/)?'; i += 2; } else { re += '.*'; i += 1; }
       } else re += '[^/]*';
@@ -66,12 +78,17 @@ export function globToRegExp(glob, { dot = false, path = false } = {}) {
     else if (c === '[' && glob.indexOf(']', i + 2) !== -1) {
       const end = glob.indexOf(']', i + 2);
       const body = glob.slice(i + 1, end);
-      re += `[${body[0] === '!' ? `^${body.slice(1)}` : body}]`;
+      const negated = body[0] === '!' || body[0] === '^';
+      re += `[${negated ? '^' : ''}${body.slice(negated ? 1 : 0).replace(/[\\\]^[]/g, '\\$&')}]`;
       i = end;
-    } else re += c.replace(/[.+^${}()|\\[\]]/g, '\\$&');
+    } else re += literal(c);
   }
   const noLeadingDot = !dot && /^[*?[]/.test(glob) ? '(?!\\.)' : '';
-  return new RegExp(`^${noLeadingDot}${re}$`, 'i');
+  try {
+    return new RegExp(`^${noLeadingDot}${re}$`, 'i');
+  } catch { // [z-a] and the like: not a pattern, a plain name
+    return new RegExp(`^${literal(glob)}$`, 'i');
+  }
 }
 
 /**

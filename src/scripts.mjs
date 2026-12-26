@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { walk } from './detect.mjs';
-import { words } from './shell.mjs';
+import { commands } from './shell.mjs';
 
 const PATTERNS = [
   [/\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|\n]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh|dash|ksh|iex|invoke-expression|node|python3?|perl|ruby|pwsh|powershell)\b/i,
@@ -74,7 +74,7 @@ function readSmall(file) {
 /** Local files a script runs: `node tools/precompress.mjs`, `bash ./scripts/x.sh`… */
 function scriptFiles(command, pkgDir, root) {
   const out = new Set();
-  for (const w of words(command)) {
+  for (const w of commands(command).flat().flatMap((stage) => stage.words)) {
     if (w.startsWith('-') || /^[a-z]+:\/\//i.test(w) || !SCRIPT_FILE.test(w)) continue;
     const file = resolve(pkgDir, w);
     if (!relative(root, file).startsWith('..') && existsSync(file)) out.add(file);

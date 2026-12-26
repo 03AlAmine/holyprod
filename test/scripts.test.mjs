@@ -52,9 +52,9 @@ test('PowerShell downloads, encoded commands, tunnels and secret-hungry workflow
 });
 
 test('a Windows executable tracked by git is found', () => {
-  const root = project({ 'Mentasys.exe': 'MZ fake' });
-  spawnSync('git', ['add', 'Mentasys.exe'], { cwd: root });
-  assert.deepEqual(ids(root), ['Mentasys.exe']);
+  const root = project({ 'Setup.exe': 'MZ fake' });
+  spawnSync('git', ['add', 'Setup.exe'], { cwd: root });
+  assert.deepEqual(ids(root), ['Setup.exe']);
 });
 
 test('ordinary scripts are not flagged', () => {

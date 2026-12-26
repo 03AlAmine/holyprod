@@ -11,6 +11,8 @@ import { init } from '../src/init.mjs';
 import { loadConfig } from '../src/config.mjs';
 
 const BIN = resolve(import.meta.dirname, '..', 'bin', 'holyprod.mjs');
+// `init` keeps a copy of holyprod in the home folder: not the real one, here.
+process.env.HOLYPROD_HOME = mkdtempSync(join(tmpdir(), 'holyprod-home-'));
 
 /** A small project wired to production the usual ways. */
 function fixture() {
@@ -218,4 +220,130 @@ test('hook end to end: ask JSON on stdout for a production write', () => {
   });
   assert.equal(r.status, 0);
   assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'ask');
+});
+
+// --- Installation, as a stranger would do it -------------------------------
+const setSettings = (root, text) => { mkdirSync(join(root, '.claude'), { recursive: true }); writeFileSync(join(root, '.claude/settings.json'), text); };
+const settingsOf = (root) => readFileSync(join(root, '.claude/settings.json'), 'utf8');
+/** Run the installed hook command the way Claude Code does. */
+function callHook(root, tool_input, { tool_name = 'Bash', home = process.env.HOLYPROD_HOME } = {}) {
+  const [, launcher] = /node "\$\{CLAUDE_PROJECT_DIR\}\/([^"]+)" hook$/.exec(JSON.parse(settingsOf(root)).hooks.PreToolUse.at(-1).hooks[0].command);
+  return spawnSync(process.execPath, [join(root, launcher), 'hook'], {
+    cwd: root, encoding: 'utf8', input: JSON.stringify({ tool_name, tool_input, cwd: root }), env: { ...process.env, CLAUDE_PROJECT_DIR: root, HOLYPROD_HOME: home },
+  });
+}
+
+test('init writes no path of this machine in files that get committed', () => {
+  const root = fixture();
+  init(root);
+  for (const text of [settingsOf(root), readFileSync(join(root, '.claude/hooks/holyprod.mjs'), 'utf8')]) {
+    assert.doesNotMatch(text, /_npx|[A-Z]:[\\/]Users|\/home\/|\/tmp\//i);
+  }
+  assert.equal(callHook(root, { command: 'git push --force' }).status, 2);
+  assert.equal(callHook(root, { command: 'ls' }).status, 0);
+});
+
+test('on a machine without holyprod, the human is asked instead of nothing', () => {
+  const root = fixture();
+  init(root);
+  const home = mkdtempSync(join(tmpdir(), 'holyprod-empty-'));
+  const r = callHook(root, { command: 'ls' }, { home });
+  assert.equal(r.status, 0);
+  assert.match(JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason, /npx holyprod init/);
+  assert.equal(callHook(root, { file_path: 'a.ts' }, { home, tool_name: 'Read' }).stdout, '');
+});
+
+test('init keeps the settings of the user, or leaves the file alone', () => {
+  const bom = fixture();
+  setSettings(bom, '\uFEFF{"permissions":{"deny":["Bash(rm *)"]}}');
+  assert.deepEqual(init(bom).problems, []);
+  const settings = JSON.parse(settingsOf(bom));
+  assert.deepEqual(settings.permissions.deny, ['Bash(rm *)']);
+  assert.equal(settings.hooks.PreToolUse.length, 1);
+
+  for (const text of ['{ "permissions": { "deny": ["Bash(rm *)"], } }', '// mine\n{}', '[]', '{"hooks":[]}', '{"hooks":{"PreToolUse":{}}}']) {
+    const root = fixture();
+    setSettings(root, text);
+    const { problems } = init(root);
+    assert.equal(settingsOf(root), text, 'the file was rewritten');
+    assert.match(problems.join(), /NOT installed/, text);
+  }
+});
+
+test('init replaces a dead path from an older install', () => {
+  const root = fixture();
+  setSettings(root, JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor|Read|Grep', hooks: [{ type: 'command', command: 'node "C:/Users/bob/AppData/Local/npm-cache/_npx/61/node_modules/holyprod/bin/holyprod.mjs" hook' }] }] } }));
+  assert.match(init(root).done.join('\n'), /updated the Claude Code hook/);
+  assert.equal(callHook(root, { command: 'git push --force' }).status, 2);
+});
+
+test('init never rewrites a pre-push hook the user wrote', () => {
+  const root = fixture();
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  const file = join(root, '.git/hooks/pre-push');
+  const mine = '#!/bin/sh\nnpm run e2e\nnode .claude/hooks/holyprod.mjs check\n';
+  mkdirSync(join(root, '.git/hooks'), { recursive: true });
+  writeFileSync(file, mine);
+  init(root);
+  assert.equal(readFileSync(file, 'utf8'), mine);
+});
+
+test('a config that cannot be read asks, it never lets everything through', () => {
+  for (const text of ['{ "checks": [], }', '{"prod":{"hosts":{"a":1}}}', '{"checks":["npm test"]}', 'null']) {
+    const root = fixture();
+    writeFileSync(join(root, 'holyprod.config.json'), text);
+    const bash = (command) => handle({ tool_name: 'Bash', tool_input: { command }, cwd: root }, { root });
+    assert.equal(bash('git push --force').exit, 2, text);
+    assert.equal(bash('cat backend/.env').exit, 2, text);
+    assert.match(bash('ls').stdout, /holyprod\.config\.json cannot be used/, text);
+    assert.equal(spawnSync(process.execPath, [BIN, 'check'], { cwd: root }).status, 1, text);
+  }
+  const root = fixture();
+  writeFileSync(join(root, 'holyprod.config.json'), '\uFEFF{"prod":{"hosts":"db.shop.com"}}'); // a BOM and a lone value are fine
+  assert.deepEqual(loadConfig(root).prod.hosts, ['db.shop.com']);
+});
+
+test('hook: npm run deploy asks when the script deploys, workspaces included', () => {
+  const root = fixture();
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: ['site'], scripts: { deploy: 'npm run build && firebase deploy', build: 'ng build', postship: 'firebase deploy', ship: 'echo ok' } }));
+  mkdirSync(join(root, 'site'));
+  writeFileSync(join(root, 'site', 'package.json'), JSON.stringify({ name: '@shop/site', scripts: { deploy: 'git push --force', online: 'firebase deploy' } }));
+  const bash = (command, cwd = root) => { const r = handle({ tool_name: 'Bash', tool_input: { command }, cwd }, { root }); return r.exit === 2 ? 'deny' : r.stdout ? 'ask' : 'allow'; };
+  assert.equal(bash('npm run deploy'), 'ask');
+  assert.equal(bash('npm run ship'), 'ask'); // its post hook deploys
+  assert.equal(bash('npm run build'), 'allow');
+  assert.equal(bash('npm --prefix site run deploy'), 'deny');
+  assert.equal(bash('cd site && npm run deploy'), 'deny');
+  assert.equal(bash('npm run deploy', join(root, 'site')), 'deny');
+  assert.equal(bash('npm run deploy -w @shop/site'), 'deny');
+  assert.equal(bash('npm run online -ws'), 'ask');
+});
+
+test('hook: a deleted branch still has to pass the checks before the human is asked', () => {
+  const root = fixture();
+  const push = (ok) => handle({ tool_name: 'Bash', tool_input: { command: 'git push origin --delete old' }, cwd: root }, { root, run: () => ({ ok, results: [{ name: 'test', ok, output: 'boom' }] }) });
+  writeFileSync(join(root, 'holyprod.config.json'), JSON.stringify({ checks: [{ name: 'test', run: 'npm test' }] }));
+  assert.equal(push(false).exit, 2);
+  assert.match(push(true).stdout, /deletes a branch/);
+});
+
+test('a file named like a secret can be declared safe, and only that one', () => {
+  const root = fixture();
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  mkdirSync(join(root, 'deploy'));
+  writeFileSync(join(root, 'deploy', 'backend.env.yaml'), 'PORT: 8080\n');
+  spawnSync('git', ['add', 'deploy'], { cwd: root });
+  const call = (tool_name, tool_input) => handle({ tool_name, tool_input, cwd: root }, { root, run: () => ({ ok: true, results: [] }) });
+  const push = call('Bash', { command: 'git push' });
+  assert.equal(push.exit, 2);
+  assert.match(push.stderr, /"safe"/);
+
+  writeFileSync(join(root, 'holyprod.config.json'), JSON.stringify({ secrets: { safe: ['deploy/backend.env.yaml'] } }));
+  assert.equal(call('Bash', { command: 'git push' }).exit, 0);
+  assert.equal(call('Bash', { command: 'cat deploy/backend.env.yaml' }).exit, 0);
+  assert.equal(call('Bash', { command: 'cd deploy && grep -n PORT backend.env.yaml' }).exit, 0);
+  assert.equal(call('Read', { file_path: join(root, 'deploy', 'backend.env.yaml') }).exit, 0);
+  assert.equal(call('Bash', { command: 'cat deploy/backend.env.yaml backend/.env' }).exit, 2);
+  assert.equal(call('Bash', { command: 'cat backend.env.yaml' }).exit, 2); // another folder: another file
+  assert.equal(call('Read', { file_path: join(root, 'backend', '.env') }).exit, 2);
 });

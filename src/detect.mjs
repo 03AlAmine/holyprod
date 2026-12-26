@@ -62,7 +62,7 @@ export function detect(root) {
   const rc = join(root, '.firebaserc');
   if (existsSync(rc)) {
     try {
-      const { projects = {} } = JSON.parse(readFileSync(rc, 'utf8'));
+      const { projects = {} } = JSON.parse(readFileSync(rc, 'utf8').replace(/^\uFEFF/, ''));
       for (const id of Object.values(projects)) if (!String(id).startsWith('demo-')) add(report.firebaseProjects, id);
     } catch { /* malformed .firebaserc: ignore */ }
   }
