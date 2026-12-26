@@ -96,7 +96,7 @@ The skill, and an agent that follows it, cover part of the rest. If your data is
 
 ## Born from a real project
 
-One developer builds a 54-module ERP with Claude Code. One day the test server failed to start, the agent carried on against the server that was already running, and a demo account was created in the real database. The rules written that day became holyprod.
+A developer builds an application with Claude Code. One day the test server failed to start, the agent carried on against the server that was already running, and a demo account was created in the real database. The rules written that day became holyprod.
 
 A guard that cries wolf gets uninstalled, so the rules are measured: replayed over 17,729 commands agents really typed in that developer's projects, holyprod stays silent on 99.2 % of them, checks the pushes (0.5 %), and asks or blocks on 53.
 

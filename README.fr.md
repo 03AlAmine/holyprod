@@ -96,7 +96,7 @@ La skill, et un agent qui la respecte, couvrent une partie du reste. Si vos donn
 
 ## Né d'un vrai projet
 
-Un développeur seul construit un ERP de 54 modules avec Claude Code. Un jour, le serveur de test n'a pas démarré, l'agent a continué sur le serveur déjà ouvert, et un compte de démonstration a été créé dans la vraie base. Les règles écrites ce jour-là sont devenues holyprod.
+Un développeur construit une application avec Claude Code. Un jour, le serveur de test n'a pas démarré, l'agent a continué sur le serveur déjà ouvert, et un compte de démonstration a été créé dans la vraie base. Les règles écrites ce jour-là sont devenues holyprod.
 
 Un garde-fou qui crie au loup finit désinstallé, alors les règles sont mesurées : rejouées sur 17 729 commandes que des agents ont vraiment tapées dans les projets de ce développeur, holyprod ne dit rien sur 99,2 % d'entre elles, contrôle les pushs (0,5 %), et demande ou bloque pour 53.
 

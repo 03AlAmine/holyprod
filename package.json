@@ -1,6 +1,6 @@
 {
   "name": "holyprod",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Don't break prod. Your coding agent reads production, it never writes to it without asking.",
   "type": "module",
   "bin": {
